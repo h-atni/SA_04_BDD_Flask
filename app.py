@@ -479,6 +479,235 @@ def etat_voitures():
                            modeles=liste_modeles, modele_id=modele_id,
                            date_debut=date_debut, date_fin=date_fin)
 
+# ================
+# Partie Arthur
+# ================
+
+@app.route('/essai/show')
+def show_essais():
+    mycursor = get_db().cursor()
+    sql = '''   SELECT ESSAI.id_essai
+     , ESSAI.avis_client
+     , ESSAI.date_essai
+     , ESSAI.duree_min
+     , ESSAI.voiture_id AS id_voiture
+     , MODELE.nom_modele
+     , COULEUR.libelle_couleur
+     , EMPLOYE.nom AS nom_employe
+     , EMPLOYE.prenom AS prenom_employe
+     , CLIENT.nom AS nom_client
+     , CLIENT.prenom AS prenom_client
+    FROM ESSAI
+    INNER JOIN VOITURE ON VOITURE.id_voiture = ESSAI.voiture_id
+    INNER JOIN MODELE ON MODELE.id_modele = VOITURE.modele_id
+    INNER JOIN COULEUR ON COULEUR.id_couleur = VOITURE.couleur_id
+    INNER JOIN EMPLOYE ON EMPLOYE.id_employe = ESSAI.employe_id
+    INNER JOIN CLIENT ON CLIENT.id_client = ESSAI.client_id
+    ORDER BY ESSAI.date_essai DESC;      '''
+    mycursor.execute(sql)
+    liste_essais = mycursor.fetchall()
+    return render_template('essai/show_essai.html', essais=liste_essais)
+
+
+@app.route('/essai/add', methods=['GET'])
+def add_essai():
+    print('''affichage du formulaire pour saisir un essai''')
+    mycursor = get_db().cursor()
+    sql = '''   SELECT VOITURE.id_voiture
+     , MODELE.nom_modele
+     , COULEUR.libelle_couleur
+     , ETAT.libelle_etat
+     , VOITURE.kilometrage
+    FROM VOITURE
+    INNER JOIN MODELE ON MODELE.id_modele = VOITURE.modele_id
+    INNER JOIN COULEUR ON COULEUR.id_couleur = VOITURE.couleur_id
+    INNER JOIN ETAT ON ETAT.id_etat = VOITURE.etat_id
+    ORDER BY MODELE.nom_modele;      '''
+    mycursor.execute(sql)
+    liste_voitures = mycursor.fetchall()
+
+    sql = '''   SELECT id_employe AS id, nom, prenom
+                FROM EMPLOYE
+                ORDER BY nom;      '''
+    mycursor.execute(sql)
+    liste_employes = mycursor.fetchall()
+
+    sql = '''   SELECT id_client AS id, nom, prenom
+                FROM CLIENT
+                ORDER BY nom;      '''
+    mycursor.execute(sql)
+    liste_clients = mycursor.fetchall()
+    return render_template('essai/add_essai.html', voitures=liste_voitures,
+                           employes=liste_employes, clients=liste_clients)
+
+
+@app.route('/essai/add', methods=['POST'])
+def valid_add_essai():
+    print('''ajout de l'essai dans la base de données''')
+    avis_client = request.form.get('avis_client', '')
+    date_essai = request.form.get('date_essai', 'None date_essai')
+    duree_min = request.form.get('duree_min', 'None duree_min')
+    voiture_id = request.form.get('voiture_id', 'None voiture_id')
+    employe_id = request.form.get('employe_id', 'None employe_id')
+    client_id = request.form.get('client_id', 'None client_id')
+    message = 'Ajout d\'un essai du ' + str(date_essai) + ' - voiture :' + str(voiture_id) \
+              + ' - employe_id :' + str(employe_id) + ' - client_id :' + str(client_id)
+    print(message)
+
+    mycursor = get_db().cursor()
+    # IF justifié : on ne fait pas essayer une voiture déjà vendue
+    sql = '''   SELECT id_vente FROM VENTE WHERE voiture_id = %s ;      '''
+    mycursor.execute(sql, (voiture_id,))
+    vente_existante = mycursor.fetchone()
+    if vente_existante:
+        flash('Cette voiture a déjà été vendue, impossible de programmer un essai', 'alert-warning')
+        return redirect('/essai/add')
+
+    sql = '''   INSERT INTO ESSAI (id_essai, avis_client, date_essai, duree_min,
+                               voiture_id, employe_id, client_id)
+                VALUES (NULL, %s, %s, %s, %s, %s, %s);      '''
+    tuple_param = (avis_client, date_essai, duree_min, voiture_id, employe_id, client_id)
+    mycursor.execute(sql, tuple_param)
+    get_db().commit()
+    flash(message, 'alert-success')
+    return redirect('/essai/show')
+
+
+@app.route('/essai/delete')
+def delete_essai():
+    print('''suppression d'un essai''')
+    id = request.args.get('id')
+    message = 'Suppression de l\'essai d\'identifiant :' + str(id)
+    print(message)
+    mycursor = get_db().cursor()
+    # aucune table ne référence ESSAI : la suppression est toujours possible
+    sql = '''   DELETE FROM ESSAI WHERE id_essai = %s ;      '''
+    mycursor.execute(sql, (id,))
+    get_db().commit()
+    flash(message, 'alert-warning')
+    return redirect('/essai/show')
+
+
+@app.route('/essai/edit', methods=['GET'])
+def edit_essai():
+    print('''affichage du formulaire pour modifier un essai''')
+    id = request.args.get('id')
+    print(id)
+    mycursor = get_db().cursor()
+    sql = '''   SELECT id_essai
+     , avis_client
+     , date_essai
+     , duree_min
+     , voiture_id AS id_voiture
+     , employe_id AS id_employe
+     , client_id AS id_client
+    FROM ESSAI
+    WHERE id_essai = %s ;      '''
+    mycursor.execute(sql, (id,))
+    essai = mycursor.fetchone()
+
+    sql = '''   SELECT VOITURE.id_voiture
+     , MODELE.nom_modele
+     , COULEUR.libelle_couleur
+     , ETAT.libelle_etat
+     , VOITURE.kilometrage
+    FROM VOITURE
+    INNER JOIN MODELE ON MODELE.id_modele = VOITURE.modele_id
+    INNER JOIN COULEUR ON COULEUR.id_couleur = VOITURE.couleur_id
+    INNER JOIN ETAT ON ETAT.id_etat = VOITURE.etat_id
+    ORDER BY MODELE.nom_modele;      '''
+    mycursor.execute(sql)
+    liste_voitures = mycursor.fetchall()
+
+    sql = '''   SELECT id_employe AS id, nom, prenom
+                FROM EMPLOYE
+                ORDER BY nom;      '''
+    mycursor.execute(sql)
+    liste_employes = mycursor.fetchall()
+
+    sql = '''   SELECT id_client AS id, nom, prenom
+                FROM CLIENT
+                ORDER BY nom;      '''
+    mycursor.execute(sql)
+    liste_clients = mycursor.fetchall()
+    return render_template('essai/edit_essai.html', essai=essai, voitures=liste_voitures,
+                           employes=liste_employes, clients=liste_clients)
+
+
+@app.route('/essai/edit', methods=['POST'])
+def valid_edit_essai():
+    print('''modification de l'essai dans la base de données''')
+    id_essai = request.form.get('id_essai', 'None id_essai')
+    avis_client = request.form.get('avis_client', '')
+    date_essai = request.form.get('date_essai', 'None date_essai')
+    duree_min = request.form.get('duree_min', 'None duree_min')
+    voiture_id = request.form.get('voiture_id', 'None voiture_id')
+    employe_id = request.form.get('employe_id', 'None employe_id')
+    client_id = request.form.get('client_id', 'None client_id')
+    message = 'Modification de l\'essai d\'identifiant :' + str(id_essai) + ' - date :' + str(date_essai) \
+              + ' - voiture :' + str(voiture_id) + ' - employe_id :' + str(employe_id) \
+              + ' - client_id :' + str(client_id)
+    print(message)
+
+    mycursor = get_db().cursor()
+    sql = '''   UPDATE ESSAI SET avis_client = %s, date_essai = %s, duree_min = %s,
+                             voiture_id = %s, employe_id = %s, client_id = %s
+                WHERE id_essai = %s ;      '''
+    tuple_param = (avis_client, date_essai, duree_min, voiture_id, employe_id, client_id, id_essai)
+    mycursor.execute(sql, tuple_param)
+    get_db().commit()
+    flash(message, 'alert-warning')
+    return redirect('/essai/show')
+
+
+@app.route('/essai/etat')
+def etat_essais():
+    print('''état : nombre d'essais par modèle entre deux dates''')
+    date_debut = request.args.get('date_debut', '2000-01-01')
+    date_fin = request.args.get('date_fin', '2100-12-31')
+    modele_id = request.args.get('modele_id', '')
+    mycursor = get_db().cursor()
+
+    sql = '''   SELECT id_modele, nom_modele
+                FROM MODELE
+                ORDER BY nom_modele;      '''
+    mycursor.execute(sql)
+    liste_modeles = mycursor.fetchall()
+
+    # Filtre : si un modèle est choisi, on ne compte que ses essais
+    filtre_modele = ''
+    params = [date_debut, date_fin]
+    if modele_id:
+        filtre_modele = ' AND MODELE.id_modele = %s '
+        params.append(modele_id)
+
+    sql = '''   SELECT COUNT(ESSAI.id_essai) AS nb_essais
+                FROM ESSAI
+                INNER JOIN VOITURE ON VOITURE.id_voiture = ESSAI.voiture_id
+                INNER JOIN MODELE ON MODELE.id_modele = VOITURE.modele_id
+                WHERE ESSAI.date_essai >= %s AND ESSAI.date_essai <= %s
+                ''' + filtre_modele + ''' ;      '''
+    mycursor.execute(sql, tuple(params))
+    total = mycursor.fetchone()
+
+    sql = '''   SELECT MODELE.nom_modele
+     , MODELE.carrosserie
+     , MODELE.energie
+     , COUNT(ESSAI.id_essai) AS nb_essais
+    FROM ESSAI
+    INNER JOIN VOITURE ON VOITURE.id_voiture = ESSAI.voiture_id
+    INNER JOIN MODELE ON MODELE.id_modele = VOITURE.modele_id
+    WHERE ESSAI.date_essai >= %s AND ESSAI.date_essai <= %s
+    ''' + filtre_modele + '''
+    GROUP BY MODELE.id_modele, MODELE.nom_modele, MODELE.carrosserie, MODELE.energie
+    ORDER BY nb_essais DESC;      '''
+    mycursor.execute(sql, tuple(params))
+    stats_modeles = mycursor.fetchall()
+
+    return render_template('essai/etat_essai.html', total=total,
+                           stats_modeles=stats_modeles,
+                           modeles=liste_modeles, modele_id=modele_id,
+                           date_debut=date_debut, date_fin=date_fin)
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
