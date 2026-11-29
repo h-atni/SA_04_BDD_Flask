@@ -1,0 +1,30 @@
+{% extends "layout.html" %}
+{% block title %}Essais{% endblock %}
+{% block body %}
+<h2>Essais</h2>
+<a class="btn btn-outline-success mb-3" href="/essai/add">Ajouter un essai</a>
+<table class="table table-striped">
+  <thead>
+    <tr>
+      <th>Avis du client</th><th>Date</th><th>Durée (min)</th>
+      <th>Voiture</th><th>Employé</th><th>Client</th><th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for e in essais %}
+    <tr>
+      <td>{{ e.avis_client }}</td>
+      <td>{{ e.date_essai.strftime('%d/%m/%Y') }}</td>
+      <td>{{ e.duree_min }} min</td>
+      <td>{{ e.nom_modele }} {{ e.libelle_couleur }} ({{ e.id_voiture }})</td>
+      <td>{{ e.nom_employe }} {{ e.prenom_employe }}</td>
+      <td>{{ e.nom_client }} {{ e.prenom_client }}</td>
+      <td>
+        <a class="btn btn-sm btn-outline-primary" href="/essai/edit?id={{ e.id_essai }}">Modifier</a>
+        <a class="btn btn-sm btn-outline-danger" href="/essai/delete?id={{ e.id_essai }}">Supprimer</a>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

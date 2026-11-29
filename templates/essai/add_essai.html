@@ -1,0 +1,50 @@
+{% extends "layout.html" %}
+{% block title %}Ajouter un essai{% endblock %}
+{% block body %}
+<h2>Ajouter un essai</h2>
+<form action="/essai/add" method="post">
+  <div class="mb-3">
+    <label class="form-label">Avis du client</label>
+    <textarea class="form-control" name="avis_client" rows="3"></textarea>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Date de l'essai</label>
+    <input class="form-control" type="date" name="date_essai" required>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Durée (min)</label>
+    <input class="form-control" type="number" min="1" name="duree_min" required>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Voiture</label>
+    <select class="form-select" name="voiture_id" required>
+      <option value="" disabled selected>-- choisir une voiture --</option>
+      {% for v in voitures %}
+        <option value="{{ v.id_voiture }}">
+          {{ v.nom_modele }} {{ v.libelle_couleur }} - {{ v.libelle_etat }} - {{ v.kilometrage }} km ({{ v.id_voiture }})
+        </option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Employé</label>
+    <select class="form-select" name="employe_id" required>
+      <option value="" disabled selected>-- choisir un employé --</option>
+      {% for e in employes %}
+        <option value="{{ e.id }}">{{ e.nom }} {{ e.prenom }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Client</label>
+    <select class="form-select" name="client_id" required>
+      <option value="" disabled selected>-- choisir un client --</option>
+      {% for c in clients %}
+        <option value="{{ c.id }}">{{ c.nom }} {{ c.prenom }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button class="btn btn-outline-success">Ajouter</button>
+  <a class="btn btn-outline-secondary" href="/essai/show">Annuler</a>
+</form>
+{% endblock %}
